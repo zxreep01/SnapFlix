@@ -100,12 +100,21 @@ export type SiteConfigType = {
 };
 
 export type PlayersProps = {
+  /** Stable provider id from `src/config/streams.ts`. */
+  id: string;
   title: string;
-  source: `https://${string}`;
+  /** URL placed in the iframe. Either an `https://` provider URL or our own `/api/*` proxy. */
+  source: string;
+  /** Origin the player's postMessages come from, when known. */
+  origin?: `https://${string}`;
+  /** Short description shown in the source picker. */
+  hint?: string;
   recommended?: boolean;
   fast?: boolean;
   ads?: boolean;
   resumable?: boolean;
+  /** Emits progress events we can persist as watch history. */
+  tracksProgress?: boolean;
 };
 
 export type Settings = {

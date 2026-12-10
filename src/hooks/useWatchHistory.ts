@@ -36,6 +36,39 @@ const historyKey = (item: Pick<HistoryDetail, "type" | "media_id" | "season" | "
   `${item.type}_${item.media_id}_${item.season}_${item.episode}`;
 
 /**
+ * Last saved position (in seconds) for one specific title/episode, read from the
+ * local history. Used to seed the resume params of providers that support them.
+ *
+ * Returns `0` when resuming would be pointless: never started, barely started
+ * (under 30s), or already watched past 95%.
+ */
+export const findResumePosition = (item: {
+  type: HistoryDetail["type"];
+  media_id: string | number;
+  season?: number;
+  episode?: number;
+}): number => {
+  const season = Number(item.season || 0);
+  const episode = Number(item.episode || 0);
+
+  const match = readGuestHistory().find(
+    (entry) =>
+      String(entry.media_id) === String(item.media_id) &&
+      entry.type === item.type &&
+      Number(entry.season || 0) === season &&
+      Number(entry.episode || 0) === episode,
+  );
+
+  const position = Number(match?.last_position || 0);
+  const duration = Number(match?.duration || 0);
+
+  if (!Number.isFinite(position) || position < 30) return 0;
+  if (duration > 0 && position / duration > 0.95) return 0;
+
+  return Math.floor(position);
+};
+
+/**
  * Combined watch history used by "Continue watching", the personalized home
  * billboard and the "mark as watched" control.
  *

@@ -1,6 +1,9 @@
 "use client";
 
 import { usePlayerEvents } from "@/hooks/usePlayerEvents";
+import { useStreamSource } from "@/hooks/useStreamSource";
+import { findResumePosition } from "@/hooks/useWatchHistory";
+import SourcePicker from "@/components/ui/player/SourcePicker";
 import { siteConfig } from "@/config/site";
 import { Params } from "@/types";
 import { tmdb } from "@/api/tmdb";
@@ -115,6 +118,18 @@ const WatchMoviePage: NextPage<Params<{ id: string }>> = ({ params }) => {
     saveHistory: true,
   });
 
+  // Resume where the viewer left off (only providers with a resume param use it).
+  const [resumeAt, setResumeAt] = useState(0);
+  useEffect(() => {
+    setResumeAt(findResumePosition({ type: "movie", media_id: id }));
+  }, [id]);
+
+  const { providers, sourceId, setSourceId, embedUrl } = useStreamSource({
+    type: "movie",
+    id,
+    startAt: resumeAt,
+  });
+
   useDocumentTitle(`Watch ${movieTitle} | ${siteConfig.name}`);
 
   const bookmarkData: SavedMovieDetails = {
@@ -142,14 +157,32 @@ const WatchMoviePage: NextPage<Params<{ id: string }>> = ({ params }) => {
             : "w-full aspect-video lg:aspect-auto lg:flex-1 lg:h-full z-30 shadow-2xl border-b lg:border-b-0 lg:border-r border-white/10"
         )}
       >
-        {/* Pure Bingr Player */}
+        {/* Streaming source (iframe) */}
         <iframe
-          src={`/api/bingr-clean/watch/movie/${id}`}
+          key={embedUrl}
+          src={embedUrl}
           className="absolute inset-0 h-full w-full border-0 bg-black"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer"
           allowFullScreen
           referrerPolicy="no-referrer-when-downgrade"
         />
+
+        {/* Top-Right Floating Source Switcher */}
+        <div
+          className={cn(
+            "absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 transition-all duration-300",
+            isFullscreen && !showControls
+              ? "opacity-0 pointer-events-none -translate-y-2"
+              : "opacity-100 pointer-events-auto translate-y-0",
+          )}
+        >
+          <SourcePicker
+            variant="overlay"
+            providers={providers}
+            value={sourceId}
+            onChange={setSourceId}
+          />
+        </div>
 
         {/* Top-Left Floating Back Button */}
         <div
@@ -224,6 +257,9 @@ const WatchMoviePage: NextPage<Params<{ id: string }>> = ({ params }) => {
               </div>
             </div>
           </div>
+
+          {/* Source switcher */}
+          <SourcePicker providers={providers} value={sourceId} onChange={setSourceId} />
 
           {/* Synopsis */}
           {movieDetails?.overview && (

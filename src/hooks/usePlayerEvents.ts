@@ -282,7 +282,7 @@ export function usePlayerEvents(options: UsePlayerEventsOptions = {}) {
 
       let parsed: UnifiedPlayerEventData | null = null;
 
-      // Handle Bingr / direct PLAYER_EVENT envelope
+      // Handle direct PLAYER_EVENT envelopes (Bingr, VidLink, VidKing, VidFast, ...)
       if (rawData.type === "PLAYER_EVENT" && rawData.data) {
         const d = rawData.data;
         const eventName: PlayerEventType =
@@ -290,11 +290,25 @@ export function usePlayerEvents(options: UsePlayerEventsOptions = {}) {
             ? (d.playing ? "timeupdate" : "pause")
             : (d.event || "timeupdate");
 
+        // Providers disagree on the field names: `currentTime`, `timestamp`
+        // (seconds) or a `progress` percentage; `mtmdbId`, `tmdbId`, `id` or
+        // `mediaId` for the title. Normalise all of them here so adding a
+        // provider to the registry needs no new adapter.
+        const rawTime = Number(d.currentTime ?? d.timestamp ?? 0);
+        const duration = Number(d.duration || 0);
+        const percent = Number(d.progress ?? NaN);
+
+        const currentTime = Number.isFinite(rawTime) && rawTime >= 0 && rawTime < 10_000_000
+          ? rawTime
+          : percent >= 0 && duration > 0
+            ? (percent / 100) * duration
+            : 0;
+
         parsed = {
           event: eventName,
-          currentTime: Number(d.currentTime || 0),
-          duration: Number(d.duration || 0),
-          mediaId: d.mediaId || mediaId || "",
+          currentTime,
+          duration,
+          mediaId: d.mediaId ?? d.mtmdbId ?? d.tmdbId ?? d.id ?? mediaId ?? "",
           mediaType: d.mediaType || mediaType || "movie",
           season: d.season !== undefined ? Number(d.season) : (metadata?.season || 0),
           episode: d.episode !== undefined ? Number(d.episode) : (metadata?.episode || 0),
